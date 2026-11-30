@@ -1,5 +1,5 @@
 #include "myeditor.h"
-#include <fstream>
+#include <cstdio>
 #include <sstream>
 #include <string>
 
@@ -61,9 +61,10 @@ void MyEditor::DeleteShape(int index, HWND hWnd) {
 }
 
 bool MyEditor::SaveToCSV(const wchar_t* filename) {
-    std::ofstream out(WideToUtf8(filename), std::ios::binary);
-    if (!out.is_open()) return false;
+    FILE* f = _wfopen(filename, L"wb");
+    if (!f) return false;
 
+    std::ostringstream out;
     out << "\xEF\xBB\xBF";
     for (int i = 0; i < count; ++i) {
         long sx1, sy1, sx2, sy2;
@@ -71,13 +72,24 @@ bool MyEditor::SaveToCSV(const wchar_t* filename) {
         out << WideToUtf8(pcshape[i]->GetName()) << ","
             << sx1 << "," << sy1 << "," << sx2 << "," << sy2 << "\n";
     }
+    std::string data = out.str();
+    fwrite(data.data(), 1, data.size(), f);
+    fclose(f);
     return true;
 }
 
 bool MyEditor::LoadFromCSV(const wchar_t* filename, HWND hWnd) {
-    std::ifstream in(WideToUtf8(filename), std::ios::binary);
-    if (!in.is_open()) return false;
+    FILE* f = _wfopen(filename, L"rb");
+    if (!f) return false;
 
+    fseek(f, 0, SEEK_END);
+    long sz = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    std::string content(sz, '\0');
+    if (sz > 0) fread(&content[0], 1, sz, f);
+    fclose(f);
+
+    std::istringstream in(content);
     ClearAll();
     std::string line;
     bool firstLine = true;
